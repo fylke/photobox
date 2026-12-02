@@ -58,6 +58,7 @@ const App: React.FC = () => {
       <p style={{ marginBottom: '1rem' }}>
         Prepare a 64-bit image intended for Raspberry Pi 3, 4, or 5, then write it with Raspberry Pi Imager.
       </p>
+      {manifest && <p style={{ marginBottom: '1rem' }}>Image release: <strong>{manifest.version}</strong></p>}
       <label htmlFor="country" style={{ display: 'block', marginBottom: '0.5rem' }}>Wi-Fi country</label>
       <select id="country" value={country} onChange={(event) => setCountry(event.target.value)} disabled={working}>
         <option value="">Select the country where the Pi will be used</option>

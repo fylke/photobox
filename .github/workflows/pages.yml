@@ -1,6 +1,7 @@
 name: Build and Deploy to GitHub Pages
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -67,7 +68,7 @@ jobs:
           if [ "$has_capabilities" = true ]; then
             gh release download "$tag" --dir release-image --pattern photobox-image-capabilities.json
           fi
-          python3 tools/stage_installer_image.py release-image docs/installer/image
+          python3 tools/stage_installer_image.py release-image docs/installer/image "$tag"
           mapfile -t images < <(find release-image -maxdepth 1 -name '*.img.xz' -print)
           python3 tools/build_imager_catalog.py "${images[0]}" "$GH_REPO" "$tag" docs/imager.json
 
@@ -79,3 +80,22 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify live image metadata
+        if: hashFiles('docs/installer/image/manifest.json') != ''
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(jq -c '[.version, .sha256]' docs/installer/image/manifest.json)"
+          for attempt in {1..30}; do
+            actual="$(curl -fsS --max-time 10 "${PAGE_URL%/}/installer/image/manifest.json?run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${attempt}" | jq -c '[.version, .sha256]' || true)"
+            if [ "$actual" = "$expected" ]; then
+              echo "Live installer serves $expected"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Live installer image metadata does not match the deployed release. Expected $expected, got $actual"
+          exit 1

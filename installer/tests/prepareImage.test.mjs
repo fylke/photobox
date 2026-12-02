@@ -137,7 +137,7 @@ test('rejects a downloaded image with a bad checksum', async () => {
     await assert.rejects(
       prepareImage(
         destination,
-        { sha256: '0'.repeat(64), size: compressed.stdout.length, bootDebug: true },
+        { version: 'v1', sha256: '0'.repeat(64), size: compressed.stdout.length, bootDebug: true },
         'GB',
         true,
         () => {},
@@ -145,6 +145,22 @@ test('rejects a downloaded image with a bad checksum', async () => {
       /checksum mismatch/,
     );
     await assert.rejects(open(destination.path, 'r'), { code: 'ENOENT' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('reads the release version and rejects missing or empty versions', async () => {
+  const { getImageManifest } = await import(pathToFileURL(bundle));
+  const originalFetch = globalThis.fetch;
+  const manifest = { version: 'v1.0-rc.3', sha256: 'a'.repeat(64), size: 1, bootDebug: true };
+  try {
+    globalThis.fetch = async () => Response.json(manifest);
+    assert.deepEqual(await getImageManifest(), manifest);
+    for (const version of [undefined, '']) {
+      globalThis.fetch = async () => Response.json({ ...manifest, version });
+      await assert.rejects(getImageManifest(), /Invalid base image metadata/);
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }

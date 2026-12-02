@@ -5,7 +5,9 @@ import shutil
 from pathlib import Path
 
 
-def stage_image(release_dir: Path, destination: Path) -> None:
+def stage_image(release_dir: Path, destination: Path, version: str) -> None:
+    if not version.strip():
+        raise ValueError("Release version must not be empty")
     images = list(release_dir.glob("*.img.xz"))
     if len(images) != 1:
         raise ValueError(f"Expected exactly one image, found {len(images)}")
@@ -40,6 +42,7 @@ def stage_image(release_dir: Path, destination: Path) -> None:
     (destination / "manifest.json").write_text(
         json.dumps(
             {
+                "version": version,
                 "sha256": digest.hexdigest(),
                 "size": image.stat().st_size,
                 "bootDebug": boot_debug,
@@ -55,5 +58,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Stage a verified image for the web installer.")
     parser.add_argument("release_dir", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("version", help="Release tag of the staged image")
     args = parser.parse_args()
-    stage_image(args.release_dir, args.destination)
+    stage_image(args.release_dir, args.destination, args.version)

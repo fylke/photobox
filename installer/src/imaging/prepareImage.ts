@@ -4,6 +4,7 @@ import { XzReadableStream } from 'xz-decompress';
 import { customizeBoot } from './bootConfig';
 
 interface ImageManifest {
+  version: string;
   sha256: string;
   size: number;
   bootDebug: boolean;
@@ -25,6 +26,9 @@ export async function getImageManifest(): Promise<ImageManifest> {
   if (
     typeof manifest !== 'object' ||
     manifest === null ||
+    !('version' in manifest) ||
+    typeof manifest.version !== 'string' ||
+    !manifest.version.trim() ||
     !('sha256' in manifest) ||
     typeof manifest.sha256 !== 'string' ||
     !/^[a-f0-9]{64}$/.test(manifest.sha256) ||
@@ -37,7 +41,7 @@ export async function getImageManifest(): Promise<ImageManifest> {
   ) {
     throw new Error('Invalid base image metadata');
   }
-  return { sha256: manifest.sha256, size: manifest.size, bootDebug: manifest.bootDebug };
+  return { version: manifest.version, sha256: manifest.sha256, size: manifest.size, bootDebug: manifest.bootDebug };
 }
 
 export function chooseImageDestination(): Promise<FileSystemFileHandle> {
